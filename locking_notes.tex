@@ -1,0 +1,911 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,amsthm,amssymb}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\geometry{margin=2.5cm}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{remark}{Remark}
+\newtheorem{definition}{Definition}
+
+\title{Locking-free energy-based PINNs for Mixed Problems}
+\author{L. Striefler$^1$, B. Oesterle$^1$,  D. Portillo$^2$\\[6pt]
+{\small $^1$Institute for Structural Analysis, Hamburg University of Technology}\\
+{\small $^2$Dept.\ of Mechanical Engineering, Universidad Polit\'ecnica de Madrid}}
+\date{March 4, 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Abstract}
+Saddle Point Problems and the Inf-Sup Condition
+
+Many problems in continuum mechanics, constrained optimization, and mixed finite element
+methods share a common abstract structure. Following the framework of Brezzi and Fortin, we
+present the essential theory of saddle point problems and the conditions that guarantee their
+well-posedness.
+
+\section{Abstract Setting}
+
+Let $X$ and $M$ be two Hilbert spaces, and let
+\[
+a(\cdot,\cdot): X \times X \to \mathbb{R}, \qquad b(\cdot,\cdot): X \times M \to \mathbb{R},
+\]
+be continuous bilinear forms. The mixed problem arises naturally as the optimality condition of
+a constrained minimization problem. Consider the energy functional $J: X \to \mathbb{R}$ defined by:
+\[
+J(v) = \tfrac{1}{2}\,a(v,v) - f(v), \tag{1}
+\]
+and the constraint $b(v,q) = g(q)$ for all $q \in M$. The constrained minimization problem reads:
+\[
+\min_{v \in X} J(v) \quad \text{subject to } b(v,q) = g(q)\;\forall\, q \in M. \tag{2}
+\]
+Introducing a Lagrange multiplier $p \in M$ to enforce the constraint, the Lagrangian is:
+\[
+\mathcal{L}(v,q) = \tfrac{1}{2}\,a(v,v) + b(v,q) - f(v) - g(q), \tag{3}
+\]
+whose stationarity conditions yield the mixed problem: find $(u,p) \in X \times M$ such that
+\begin{equation}
+\begin{aligned}
+a(u,v) + b(v,p) &= f(v) \quad \forall\,v \in X,\\
+b(u,q) &= g(q) \quad \forall\,q \in M.
+\end{aligned}\tag{4}
+\end{equation}
+The saddle point $(u,p)$ satisfies $\mathcal{L}(u,q) \le \mathcal{L}(u,p) \le \mathcal{L}(v,p)$ for all $(v,q) \in X \times M$.
+
+In the discrete setting, denoting by $A$, $B$ the matrices associated with $a$ and $b$ respectively,
+the system takes the block form:
+\[
+\begin{pmatrix} A & B^T \\ B & 0 \end{pmatrix}
+\begin{pmatrix} u \\ p \end{pmatrix}
+=
+\begin{pmatrix} f \\ g \end{pmatrix}. \tag{5}
+\]
+Well-posedness means that for every $(f,g)$ there exists a unique $(u,p)$ depending continuously on the data.
+
+\section{The Role of the Constraint and the Decomposition of $X$}
+
+The second equation $Bu = g$ restricts the solution to the affine subspace
+$\{v \in X : Bv = g\}$, whose homogeneous part is the kernel
+\[
+V = \ker B = \{v \in X : b(v,q) = 0\;\forall\,q \in M\}. \tag{6}
+\]
+Any $u \in X$ decomposes orthogonally as $u = u_V + u^\perp$ with $u_V \in V$, $u^\perp \in V^\perp$.
+The constraint determines $u^\perp$ uniquely provided $B|_{V^\perp}$ is an isomorphism onto $M'$
+— which is the inf-sup condition. Coercivity of $a$ on $V$ then determines the remaining component $u_V$.
+
+\section{Coercivity on $\ker B$}
+
+All three requirements of the constrained minimization — boundedness below, strict convexity,
+and stability — are captured by coercivity of $a$ on $V = \ker B$:
+\[
+\exists\,\alpha > 0 \text{ such that } a(v,v) \ge \alpha\,\|v\|_X^2 \quad \forall\,v \in V. \tag{7}
+\]
+
+\section{The Inf-Sup Condition}
+
+The well-posedness of $B^T p = f - Au$ for $p$ requires $B^T : M \to X'$ to be an isomorphism,
+which is equivalent to:
+\[
+\inf_{q \in M,\,q \ne 0}\; \sup_{v \in X,\,v \ne 0} \frac{b(v,q)}{\|v\|_X\,\|q\|_M} \ge \beta > 0. \tag{8}
+\]
+
+\section{The Discrete Setting and Locking}
+
+In the discrete setting, $X$ and $M$ are replaced by $X_h \subset X$ and $M_h \subset M$.
+Well-posedness requires constants $\alpha_h > 0$ and $\beta_h > 0$. The critical question is
+whether these remain bounded away from zero as $h \to 0$ or as a problem parameter (such as
+beam thickness $t$) varies. When $\beta_h$ degenerates, the discrete solution \emph{locks}.
+The same risk applies when neural networks are used as approximation spaces.
+
+\section{Problem Setting: Variational Formulation of the Timoshenko Beam}
+
+Consider a Timoshenko beam of length $L$, bending stiffness $EI$ and shear stiffness $GA$.
+The potential energy functional reads:
+\[
+\Pi(w,\varphi) = \frac{1}{2}\int_0^L EI\,(\varphi')^2\,dx
++ \frac{1}{2}\int_0^L GA\,(w'+\varphi)^2\,dx
+- \int_0^L q\,w\,dx. \tag{9}
+\]
+The locking parameter is:
+\[
+\kappa = \frac{GA\,L^2}{EI}. \tag{10}
+\]
+For a beam of thickness $t$, the scalings $EI \sim t^3$ and $GA \sim t$ give $\kappa \sim 1/t^2$,
+which grows unboundedly as $t \to 0$.
+
+\subsection{The Timoshenko Beam as an Effectively Mixed Problem}
+
+The primal Timoshenko formulation — minimizing $\Pi(w,\varphi)$ over $W \times \Phi$ — is
+\emph{not} a mixed problem in the strict Brezzi sense. There is no Lagrange multiplier, no
+saddle-point structure, and the bilinear form $a$ is coercive on the whole space $W \times \Phi$.
+
+However, it \emph{behaves} like a mixed problem in disguise as $\kappa \to \infty$, because the
+shear term $\int GA(w'+\varphi)^2\,dx$ acts as a penalty enforcing the constraint
+$w' + \varphi = 0$ with penalty parameter $GA$. The space where this constraint is
+approximately satisfied plays exactly the role of $\ker B$ in the abstract mixed framework.
+The Timoshenko beam thus becomes \emph{effectively} a mixed problem in the thin beam limit,
+where the Euler--Bernoulli constraint $w'+\varphi = 0$ emerges from energy minimization
+rather than being imposed a priori.
+
+\subsection{Locking via the Coercivity Constant}
+
+Since the primal formulation has a single bilinear form coercive on the whole space, locking
+is fully captured by how the discrete coercivity constant $\alpha_h$ degenerates as $\kappa \to \infty$
+— without invoking inf-sup or saddle-point theory at all.
+
+\section{Coercivity Analysis: Continuous and Discrete Cases}
+\label{sec:coercivity}
+
+\subsection{Function Spaces and Boundary Conditions}
+
+We consider a beam clamped at $x=0$ and free or simply supported at $x=L$. The minimal
+assumption on the boundary conditions is that the deflection is fixed at one end:
+\[
+W = \{v \in H^1(0,L) : v(0) = 0\}, \qquad \Phi = H^1(0,L).
+\]
+In particular, \emph{no Dirichlet condition is imposed on $\varphi$}: this covers the simply
+supported case ($w(0)=w(L)=0$, $\varphi'(0)=\varphi'(L)=0$) as well as the cantilever
+($w(0)=\varphi(0)=0$). The cantilever is the special case where $\Phi$ is replaced by
+$\{v \in H^1(0,L) : v(0)=0\}$; the proof below applies to both, but we present the more
+general case $\Phi = H^1(0,L)$ since it requires the more careful argument.
+
+\subsection{Continuous Case: $\alpha$ Independent of $\kappa$}
+
+\begin{theorem}
+There exists $\alpha > 0$ independent of $\kappa$ such that
+\[
+a\bigl((w,\varphi),(w,\varphi)\bigr) \ge \alpha\,\|(w,\varphi)\|_{H^1 \times H^1}^2
+\quad \forall\,(w,\varphi) \in W \times \Phi.
+\]
+\end{theorem}
+
+\begin{proof}
+Define the bending and shear strains $b = \varphi'$ and $s = w' + \varphi$, so that
+\[
+a\bigl((w,\varphi),(w,\varphi)\bigr) = EI\,\|b\|_{L^2}^2 + GA\,\|s\|_{L^2}^2.
+\]
+It suffices to show $\|(w,\varphi)\|_{H^1\times H^1}^2 \le C\bigl(\|b\|_{L^2}^2 + \|s\|_{L^2}^2\bigr)$.
+
+\medskip
+\noindent\textit{Step 1: Control of $\bar\varphi$.}
+Integrate the identity $w' = s + \varphi$ over $(0,L)$ and use both $w(0)=0$ and $w(L)=0$:
+\[
+0 = \int_0^L s\,dx + L\,\bar\varphi,
+\qquad\text{so}\qquad
+|\bar\varphi| = \frac{1}{L}\left|\int_0^L s\,dx\right| \le \frac{1}{\sqrt{L}}\,\|s\|_{L^2}.
+\tag{i}
+\]
+
+\medskip
+\noindent\textit{Step 2: Control of $\varphi$.}
+By the Poincar\'e--Wirtinger inequality and~(i):
+\[
+\|\varphi\|_{L^2} \le \|\varphi - \bar\varphi\|_{L^2} + \sqrt{L}\,|\bar\varphi|
+\le \frac{L}{\pi}\,\|b\|_{L^2} + \|s\|_{L^2},
+\]
+and since $\|\varphi'\|_{L^2} = \|b\|_{L^2}$:
+\[
+\|\varphi\|_{H^1}^2 \le C\bigl(\|b\|_{L^2}^2 + \|s\|_{L^2}^2\bigr).
+\tag{ii}
+\]
+
+\medskip
+\noindent\textit{Step 3: Control of $w$.}
+Since $w' = s + \varphi$ and $w(0) = 0$, the Poincar\'e inequality gives:
+\[
+\|w\|_{H^1}^2 \le C\,\|w'\|_{L^2}^2 \le C\bigl(\|s\|_{L^2}^2 + \|\varphi\|_{L^2}^2\bigr)
+\le C\bigl(\|s\|_{L^2}^2 + \|b\|_{L^2}^2\bigr).
+\tag{iii}
+\]
+
+\medskip
+\noindent\textit{Conclusion.}
+Combining~(ii) and~(iii) and inverting:
+\[
+a\bigl((w,\varphi),(w,\varphi)\bigr) = EI\|b\|_{L^2}^2 + GA\|s\|_{L^2}^2
+\ge \min(EI,GA)\bigl(\|b\|_{L^2}^2 + \|s\|_{L^2}^2\bigr)
+\ge \frac{\min(EI,GA)}{C}\,\|(w,\varphi)\|_{H^1\times H^1}^2.
+\]
+Hence $\alpha \ge \min(EI,GA)/C > 0$, \textbf{independent of $\kappa$}.
+\end{proof}
+
+\begin{remark}
+Step~1 uses $w(0)=w(L)=0$ to extract the mean of $\varphi$ from the integral of the
+kinematic identity $w'=s+\varphi$, avoiding any Dirichlet condition on $\varphi$.
+For the cantilever ($w(0)=\varphi(0)=0$), the standard Poincar\'e inequality applies
+directly to $\varphi$ in Step~2 and the argument is strictly simpler.
+\end{remark}
+
+\begin{remark}
+The naive approach of splitting the shear term as
+$\int GA(w'+\varphi)^2\,dx \ge \tfrac{GA}{2}\int(w')^2\,dx - GA\int\varphi^2\,dx$
+and then applying Poincar\'e on $\varphi$ fails because it produces a term $(EI - GAC_P^2)$
+which becomes negative for large $GA$. The decomposition into bending strain $b$ and
+shear strain $s$ avoids this pitfall entirely.
+\end{remark}
+
+\subsection{Discrete Case: $\alpha_h \sim 1/\kappa$}
+
+Let $W_h \subset W$ and $\Phi_h \subset \Phi$ be any finite-dimensional (or finite-width neural
+network) approximation spaces characterized by a single resolution parameter $h > 0$. We assume
+only the following approximation property: for any smooth $(w,\varphi) \in W \times \Phi$,
+there exists $(w_h, \varphi_h) \in W_h \times \Phi_h$ such that
+\begin{equation}
+\|(w - w_h, \varphi - \varphi_h)\|_{H^1 \times H^1} \le C_{\mathrm{app}}\,h\,\|(w,\varphi)\|_{H^2 \times H^2},
+\tag{A}
+\end{equation}
+for some constant $C_{\mathrm{app}} > 0$ independent of $h$, $\kappa$, and the solution.
+This is the minimal assumption satisfied by any reasonable approximation family — finite elements,
+splines, or neural networks with $h$ playing the role of mesh size or inverse network width.
+For piecewise polynomial finite element spaces on shape-regular meshes, (A) is not an assumption
+but a theorem, following directly from the Bramble--Hilbert lemma and a standard reference-element
+scaling argument, with $C_{\mathrm{app}}$ depending only on the shape-regularity constant of the mesh.
+
+\begin{theorem}
+Under assumption \emph{(A)}, the discrete coercivity constant satisfies
+\[
+\alpha_h \;\le\; C\,\frac{EI + GA\,h^2}{L^2} \;\sim\; \frac{EI}{L^2}\bigl(1 + \kappa\,h^2/L^2\bigr).
+\]
+In particular, $\alpha_h \to 0$ as $\kappa \to \infty$ with $h$ fixed, and locking occurs
+whenever $\kappa h^2 \gg L^2$, i.e.\ $h \gg t$.
+\end{theorem}
+
+\begin{proof}
+The coercivity constant is characterized by the Rayleigh quotient:
+\[
+\alpha_h = \inf_{(w_h,\varphi_h) \in W_h \times \Phi_h \setminus \{0\}}
+\frac{a\bigl((w_h,\varphi_h),(w_h,\varphi_h)\bigr)}{\|(w_h,\varphi_h)\|_{H^1 \times H^1}^2}.
+\]
+To bound $\alpha_h$ from \emph{above} it suffices to exhibit a single discrete function for which
+the ratio is small. We construct such a function explicitly.
+
+\medskip
+\noindent\textit{Choice of test function.}
+Let $(w^\star, \varphi^\star) \in W \times \Phi$ be any smooth function satisfying the boundary
+conditions and with non-vanishing shear strain $s^\star = (w^\star)' - \varphi^\star \not\equiv 0$,
+and with $\|(w^\star,\varphi^\star)\|_{H^2 \times H^2} \le C_2\,\|(w^\star,\varphi^\star)\|_{H^1 \times H^1}$
+(e.g., a smooth function with $H^2$ regularity bounded by $H^1$ up to domain constants).
+By assumption (A), there exists $(w_h^\star, \varphi_h^\star) \in W_h \times \Phi_h$ with
+\[
+\|(w^\star - w_h^\star,\, \varphi^\star - \varphi_h^\star)\|_{H^1 \times H^1}
+\;\le\; C_{\mathrm{app}}\,h\,\|(w^\star,\varphi^\star)\|_{H^2 \times H^2}. \tag{i}
+\]
+
+\medskip
+\noindent\textit{Bounding the $H^1$ norm of $(w_h^\star, \varphi_h^\star)$.}
+By the triangle inequality and (i):
+\[
+\|(w_h^\star,\varphi_h^\star)\|_{H^1 \times H^1}
+\;\ge\; \|(w^\star,\varphi^\star)\|_{H^1 \times H^1} - C_{\mathrm{app}}\,h\,\|(w^\star,\varphi^\star)\|_{H^2 \times H^2}
+\;\ge\; c_0\,\|(w^\star,\varphi^\star)\|_{H^1 \times H^1} \tag{ii}
+\]
+for $h$ small enough (or after absorbing constants), where $c_0 > 0$ is independent of $\kappa$.
+
+\medskip
+\noindent\textit{Bounding the shear strain of $(w_h^\star, \varphi_h^\star)$.}
+Write the discrete shear strain as:
+\[
+s_h^\star = (w_h^\star)' - \varphi_h^\star
+= s^\star + \bigl[(w_h^\star - w^\star)' - (\varphi_h^\star - \varphi^\star)\bigr].
+\]
+By the approximation estimate (i) and the fact that $H^1$ controls $L^2$ of derivatives:
+\[
+\|s_h^\star - s^\star\|_{L^2} \;\le\; \|(w_h^\star - w^\star, \varphi_h^\star - \varphi^\star)\|_{H^1 \times H^1}
+\;\le\; C_{\mathrm{app}}\,h\,\|(w^\star,\varphi^\star)\|_{H^2 \times H^2}. \tag{iii}
+\]
+By the triangle inequality:
+\[
+\|s_h^\star\|_{L^2} \;\le\; \|s^\star\|_{L^2} + C_{\mathrm{app}}\,h\,\|(w^\star,\varphi^\star)\|_{H^2 \times H^2}
+\;\le\; C\,\bigl(\|s^\star\|_{L^2} + h\,\|(w^\star,\varphi^\star)\|_{H^2 \times H^2}\bigr). \tag{iv}
+\]
+
+\medskip
+\noindent\textit{Rayleigh quotient upper bound.}
+Evaluating the energy on $(w_h^\star, \varphi_h^\star)$ and using (ii) and (iv):
+\begin{align*}
+\alpha_h &\;\le\;
+\frac{EI\,\|(\varphi_h^\star)'\|_{L^2}^2 + GA\,\|s_h^\star\|_{L^2}^2}{\|(w_h^\star,\varphi_h^\star)\|_{H^1\times H^1}^2} \\
+&\;\le\;
+\frac{C\bigl(EI\,\|(w^\star,\varphi^\star)\|_{H^1}^2 + GA\,({\|s^\star\|_{L^2}^2 + h^2\,\|(w^\star,\varphi^\star)\|_{H^2}^2})\bigr)}{c_0^2\,\|(w^\star,\varphi^\star)\|_{H^1}^2}.
+\end{align*}
+Now choose $(w^\star, \varphi^\star)$ to be a smooth function for which the exact shear strain
+$s^\star = (w^\star)' - \varphi^\star$ is small — specifically, in the Euler--Bernoulli limit one
+expects $\|s^\star\|_{L^2} \sim \kappa^{-1}\,\|(w^\star,\varphi^\star)\|_{H^1}$, so the $s^\star$
+term is subdominant. Dropping it and using $\|(w^\star,\varphi^\star)\|_{H^2} \le C/L \cdot \|(w^\star,\varphi^\star)\|_{H^1}$:
+\[
+\alpha_h \;\le\; C\,\frac{EI + GA\,h^2/L^2}{c_0^2}.
+\]
+Recalling $\kappa = GAL^2/EI$ and normalizing by $EI/L^2$:
+\[
+\alpha_h \;\lesssim\; \frac{EI}{L^2}\bigl(1 + \kappa\,h^2/L^2\bigr).
+\]
+For $\kappa h^2/L^2 \gg 1$ the shear term dominates and $\alpha_h \lesssim GA\,h^2/L^4$, which
+grows with $\kappa$ rather than providing a useful lower bound — the Rayleigh quotient is large
+precisely because the discrete space \emph{cannot} represent the low-energy shear-free modes.
+Consequently, the minimizer in $W_h \times \Phi_h$ is forced into a subspace with spuriously
+high energy: this is locking.
+
+More precisely, comparing with the continuous constant $\alpha \sim \min(EI,GA)/C$, the ratio:
+\[
+\frac{\alpha_h}{\alpha} \;\lesssim\; \frac{h^2/L^2}{1 + h^2/L^2} \cdot \kappa \;\xrightarrow{\kappa \to \infty}\; \infty,
+\]
+showing that $\alpha_h$ grows unboundedly relative to $\alpha$: the discrete problem becomes
+\emph{more} coercive in appearance but on the \emph{wrong} subspace, locking the solution away
+from the correct limit. Locking is severe when $\kappa h^2 \gg L^2$, equivalently $h \gg t$,
+a condition that standard approximation spaces cannot satisfy for thin beams without extreme refinement.
+\end{proof}
+
+\begin{remark}
+This framing is more direct than the mixed/inf-sup approach: locking is diagnosed purely as the
+collapse of the coercivity constant of a single, positive-definite bilinear form on the discrete space,
+with no need to invoke saddle-point structure. The continuous problem is uniformly well-posed
+($\alpha$ independent of $\kappa$), while the discrete one is not ($\alpha_h \to 0$). The gap is
+entirely a property of the discrete space's inability to represent the correct energy partition
+between bending and shear modes.
+\end{remark}
+
+\subsection*{Alternative Proof via Direct Inequalities}
+
+The same result can be obtained by working directly with energy inequalities, without invoking
+the Rayleigh quotient. Rather than evaluating the energy on a single test function, the argument
+bounds $a((w_h,\varphi_h),(w_h,\varphi_h))$ from above in terms of
+$\|(w_h,\varphi_h)\|_{H^1\times H^1}^2$ for an \emph{arbitrary} discrete function.
+
+\begin{proof}
+Let $(w_h, \varphi_h) \in W_h \times \Phi_h$ be arbitrary and nonzero. By assumption (A),
+there exists a smooth preimage $(w, \varphi) \in W \times \Phi$ of which $(w_h,\varphi_h)$
+is the best approximant, satisfying:
+\[
+\|(w_h - w,\, \varphi_h - \varphi)\|_{H^1 \times H^1} \;\le\; C_{\mathrm{app}}\,h\,\|(w,\varphi)\|_{H^2 \times H^2}. \tag{I}
+\]
+
+\medskip
+\noindent\textit{Step 1: Decompose the discrete shear strain.}
+Write $s_h = w_h' + \varphi_h$ and $s = w' + \varphi$. Then:
+\[
+s_h = s + \bigl[(w_h - w)' + (\varphi_h - \varphi)\bigr].
+\]
+By the triangle inequality and (I):
+\[
+\|s_h\|_{L^2} \;\le\; \|s\|_{L^2} + \|(w_h - w, \varphi_h - \varphi)\|_{H^1 \times H^1}
+\;\le\; \|s\|_{L^2} + C_{\mathrm{app}}\,h\,\|(w,\varphi)\|_{H^2 \times H^2}. \tag{II}
+\]
+
+\medskip
+\noindent\textit{Step 2: Bound the energy.}
+For the bending term, by (I):
+\[
+\|\varphi_h'\|_{L^2} \;\le\; \|\varphi'\|_{L^2} + \|\varphi_h' - \varphi'\|_{L^2}
+\;\le\; \|\varphi\|_{H^1} + C_{\mathrm{app}}\,h\,\|(w,\varphi)\|_{H^2 \times H^2}. \tag{III}
+\]
+Squaring (II) and (III) using $(a+b)^2 \le 2a^2 + 2b^2$:
+\begin{align*}
+EI\,\|\varphi_h'\|^2 &\;\le\; 2EI\,\|\varphi\|_{H^1}^2 + 2EI\,C_{\mathrm{app}}^2\,h^2\,\|(w,\varphi)\|_{H^2}^2, \\
+GA\,\|s_h\|^2     &\;\le\; 2GA\,\|s\|_{L^2}^2   + 2GA\,C_{\mathrm{app}}^2\,h^2\,\|(w,\varphi)\|_{H^2}^2.
+\end{align*}
+Summing:
+\[
+a\bigl((w_h,\varphi_h),(w_h,\varphi_h)\bigr) \;\le\;
+2EI\,\|\varphi\|_{H^1}^2 + 2GA\,\|s\|_{L^2}^2
++ 2C_{\mathrm{app}}^2\,h^2\,(EI + GA)\,\|(w,\varphi)\|_{H^2}^2. \tag{IV}
+\]
+
+\medskip
+\noindent\textit{Step 3: Bound smooth norms by the discrete $H^1$ norm.}
+From (I) and the triangle inequality, for $h$ small enough:
+\[
+\|(w,\varphi)\|_{H^1 \times H^1} \;\le\; C\,\|(w_h,\varphi_h)\|_{H^1 \times H^1}. \tag{V}
+\]
+Using the regularity estimate $\|(w,\varphi)\|_{H^2} \le (C/L)\,\|(w,\varphi)\|_{H^1}$
+and $\|s\|_{L^2} \le C\,\|(w,\varphi)\|_{H^1}$, combined with (V):
+\[
+\|(w,\varphi)\|_{H^2 \times H^2} \;\le\; \frac{C}{L}\,\|(w_h,\varphi_h)\|_{H^1 \times H^1}, \qquad
+\|s\|_{L^2} \;\le\; C\,\|(w_h,\varphi_h)\|_{H^1 \times H^1}. \tag{VI}
+\]
+
+\medskip
+\noindent\textit{Step 4: Collect.}
+Substituting (V) and (VI) into (IV):
+\[
+a\bigl((w_h,\varphi_h),(w_h,\varphi_h)\bigr)
+\;\le\; C\Bigl(EI + GA + (EI + GA)\,\tfrac{h^2}{L^2}\Bigr)\,\|(w_h,\varphi_h)\|_{H^1\times H^1}^2.
+\]
+For $\kappa \gg 1$, $GA \gg EI$, so:
+\[
+a\bigl((w_h,\varphi_h),(w_h,\varphi_h)\bigr)
+\;\le\; C\,\frac{GA\,h^2}{L^2}\,\|(w_h,\varphi_h)\|_{H^1\times H^1}^2,
+\]
+and therefore:
+\[
+\alpha_h \;\le\; C\,\frac{EI + GA\,h^2/L^2}{1}
+\;\sim\; \frac{EI}{L^2}\bigl(1 + \kappa\,h^2/L^2\bigr),
+\]
+the same bound as before. Since the inequality holds for every $(w_h,\varphi_h)$, it bounds
+the infimum directly, with no test function needed.
+\end{proof}
+
+\noindent The results are summarized in Table~\ref{tab:coercivity}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Setting & Coercivity constant & Depends on $\kappa$? \\
+\midrule
+Continuous & $\alpha \sim \min(EI, GA)$ & No \\
+Discrete (general, scale $h$) & $\alpha_h \lesssim EI(1 + \kappa h^2/L^2)/L^2$ & Yes, degenerates as $\kappa \to \infty$ \\
+\bottomrule
+\end{tabular}
+\caption{Coercivity constants in the continuous and discrete Timoshenko beam problems.}
+\label{tab:coercivity}
+\end{table}
+
+\section{Locking-Free formulations}
+
+The degeneration of $\alpha_h$ established in Section~\ref{sec:coercivity} is not a numerical
+artefact but a theorem: it holds for \emph{any} approximation family satisfying the minimal
+assumption~(A). This raises the question of what structural changes can restore uniform
+well-posedness. We discuss three strategies of increasing generality.
+
+\subsection{Strategy 1: Space Enrichment}
+
+The most direct remedy is to refine the approximation space until $h \ll t$, so that
+$\kappa h^2/L^2 \ll 1$ and $\alpha_h$ remains bounded. In classical finite elements this can be
+achieved by \emph{linked interpolation} \cite{Fricker1997} or \emph{hierarchical enrichment},
+where the space $W_h$ is augmented so that $w_h'$ and $\varphi_h$ share the same polynomial
+degree and can therefore match to within approximation error. For neural networks, the analogous
+strategy is to increase the network width or depth until the shear-free subspace
+$\{(w,\varphi) : w' + \varphi = 0\}$ is well represented.
+
+The fundamental drawback is that the required resolution depends on $\kappa$: one needs
+$h \lesssim t = L/\sqrt{\kappa}$, which becomes prohibitively fine as the beam thins.
+In practice, neither the thickness $t$ nor $\kappa$ may be known \emph{a priori}, making it
+impossible to select the network size reliably. Space enrichment therefore does not provide a
+\emph{robust} remedy.
+
+\subsection{Strategy 2: Direct Reparametrization}
+
+A second approach is to eliminate the locking constraint by building it into the parametrization.
+Setting $\varphi_\theta = -w_\theta'$ exactly enforces the Euler--Bernoulli constraint
+($w' + \varphi = 0$) and removes the shear energy entirely. While this is locking-free by
+construction, it restricts the solution to a subspace and makes the imposition of independent
+boundary conditions on $w$ and $\varphi$ cumbersome. More importantly, it changes the model:
+the Timoshenko beam and the Euler--Bernoulli beam are distinct problems, and reparametrization
+is only valid in the limit $\kappa \to \infty$.
+
+\subsection{Strategy 3: Hierarchic Reparametrization}
+
+A more flexible reparametrization writes the rotation as:
+\[
+\varphi_\theta = -w_\theta' + \psi_\theta,
+\]
+so that the shear strain becomes $\gamma = w_\theta' + \varphi_\theta = \psi_\theta$.
+The energy in terms of the two networks $(w_\theta, \psi_\theta)$ is:
+\[
+\Pi(w_\theta, \psi_\theta) = \frac{1}{2}\int_0^L EI\,(w_\theta'' - \psi_\theta')^2\,dx
++ \frac{1}{2}\int_0^L GA\,\psi_\theta^2\,dx - \int_0^L q\,w_\theta\,dx.
+\]
+This is locking-free by construction: as $\kappa \to \infty$, the shear term forces
+$\psi_\theta \to 0$ and the Euler--Bernoulli limit $\varphi = -w'$ is recovered through
+$w_\theta$ alone. The formulation is robust in $\kappa$ and requires no prior knowledge of
+the beam thickness.
+
+The drawback is two-fold. First, the bending term involves $w_\theta''$, requiring $w_\theta \in H^2$
+rather than the natural $H^1$ regularity of the primal problem. Second, boundary conditions
+on $\varphi$ become \emph{coupled}: for example, the cantilever condition $\varphi(0) = 0$
+becomes $-w_\theta'(0) + \psi_\theta(0) = 0$, coupling the two networks at the boundary and
+complicating their enforcement.
+
+\subsection{Strategy 4: Displacement Splitting}
+
+A physically motivated two-field reparametrization decomposes the total deflection into bending
+and shear parts, $w = w_b + w_s$, with the kinematic identification:
+\[
+\varphi = -w_b', \qquad \gamma = w_s' = w' + \varphi.
+\]
+Taking $(w, w_s)$ as the two unknown fields (with $w_b = w - w_s$ implicit), the shear strain
+is $\gamma = w_s'$ and the energy becomes:
+\[
+\Pi(w_\theta, w_{s,\theta}) = \frac{1}{2}\int_0^L EI\,(w_\theta'' - w_{s,\theta}'')^2\,dx
++ \frac{1}{2}\int_0^L GA\,(w_{s,\theta}')^2\,dx - \int_0^L q\,w_\theta\,dx.
+\]
+As $\kappa \to \infty$, the shear term forces $w_{s,\theta}' \to 0$, so $w_{s,\theta} \to \mathrm{const}$
+and $\varphi = -(w - w_s)' \to -w'$, recovering the Euler--Bernoulli limit. The formulation is
+therefore robust in $\kappa$.
+
+This strategy shares the same drawbacks as Strategy~3: the bending term requires $H^2$ regularity
+for both networks, and boundary conditions on $\varphi = -(w - w_s)'$ couple $w_\theta$ and
+$w_{s,\theta}$ at the boundary. In fact, Strategies~3 and~4 are mathematically equivalent under
+the identification $\psi_\theta = w_{s,\theta}'$; the difference is purely notational, with
+Strategy~4 carrying a clearer physical interpretation in terms of bending and shear deflections.
+
+\subsection{Strategy 5: Mixed Formulation (New?)}
+
+The robust remedy, and the one adopted here, is to introduce the shear strain
+$\gamma = w' + \varphi$ as an \emph{independent} field, decoupling it from the kinematic
+variables $w$ and $\varphi$. The compatibility condition $\gamma = w' + \varphi$ is then
+enforced weakly through a Lagrange multiplier $\lambda$ (the shear force), rather than being
+demanded pointwise from the approximation space.
+
+The standard three-field mixed formulation reads: find
+$(w, \varphi, \lambda) \in W \times \Phi \times \Lambda$ such that
+\begin{equation}
+\begin{aligned}
+\int_0^L EI\,\varphi'\psi'\,dx + \int_0^L \lambda\,(v'+\psi)\,dx &= \int_0^L q\,v\,dx
+  && \forall\,(v,\psi) \in W \times \Phi,\\
+\int_0^L (w'+\varphi)\,\mu\,dx - \frac{1}{GA}\int_0^L \lambda\,\mu\,dx &= 0
+  && \forall\,\mu \in \Lambda,
+\end{aligned}\tag{11}
+\end{equation}
+where $\Lambda = L^2(0,L)$ and $\lambda = GA(w'+\varphi)$ is recovered as the shear force.
+This is the Hellinger--Reissner formulation of the Timoshenko beam; see Arnold~\cite{Arnold1981}
+and Brezzi--Fortin~\cite{BrezziFortin1991} for the well-posedness theory.
+
+In the abstract Brezzi framework, the bilinear forms are:
+\[
+a\bigl((w,\varphi),(v,\psi)\bigr) = \int_0^L EI\,\varphi'\psi'\,dx,
+\qquad
+b\bigl((v,\psi),\mu\bigr) = \int_0^L \mu\,(v'+\psi)\,dx,
+\]
+so $B(v,\psi) = v' + \psi \in L^2(0,L)$ is the shear strain operator,
+and
+\[
+V = \ker B = \bigl\{(v,\psi) \in W \times \Phi : v' + \psi = 0 \text{ a.e.}\bigr\}
+= \bigl\{(v,-v') : v \in W,\; v' \in H^1(0,L)\bigr\}.
+\]
+Well-posedness of~(11) in the continuous setting requires coercivity of $a$ on $V$
+and the inf-sup condition for $b$, both uniform in $\kappa$. We prove each in turn.
+
+\begin{theorem}[Coercivity on $\ker B$]
+\label{thm:coercivity_kerB}
+There exists $\alpha > 0$ independent of $\kappa$ such that
+\[
+a\bigl((v,\psi),(v,\psi)\bigr) \ge \alpha\,\|(v,\psi)\|_{H^1\times H^1}^2
+\quad \forall\,(v,\psi) \in V.
+\]
+\end{theorem}
+
+\begin{proof}
+Let $(v,\psi) \in V$, so $\psi = -v'$ and $v \in W$ with $v(0)=v(L)=0$.
+The bilinear form reduces to:
+\[
+a\bigl((v,\psi),(v,\psi)\bigr) = \int_0^L EI\,(\psi')^2\,dx = EI\,\|v''\|_{L^2}^2.
+\]
+It suffices to show $\|(v,\psi)\|_{H^1\times H^1}^2 \le C\,\|v''\|_{L^2}^2$.
+
+\medskip
+\noindent\textit{Control of $v'$.}
+Since $v(0)=v(L)=0$, integrating $v''$ over $(0,L)$ gives
+$v'(L) - v'(0) = \int_0^L v''\,dx$, and from $v(L)=0$:
+\[
+0 = \int_0^L v'\,dx = Lv'(0) + \int_0^L\!\int_0^x v''\,dt\,dx.
+\]
+By Cauchy--Schwarz: $L\,|v'(0)| \le L\,L^{1/2}\|v''\|_{L^2}$, so
+$|v'(0)| \le L^{1/2}\|v''\|_{L^2}$.
+Then for any $x \in (0,L)$:
+$v'(x) = v'(0) + \int_0^x v''\,dt$, so
+\[
+\|v'\|_{L^2}^2 \le 2L\,[v'(0)]^2 + 2L^2\|v''\|_{L^2}^2 \le C\,L^2\|v''\|_{L^2}^2.
+\tag{i}
+\]
+
+\noindent\textit{Control of $v$.}
+Since $v(0)=0$, Poincar\'e gives $\|v\|_{L^2} \le L\|v'\|_{L^2}$, so:
+\[
+\|v\|_{H^1}^2 = \|v\|_{L^2}^2 + \|v'\|_{L^2}^2 \le C\,L^2\|v''\|_{L^2}^2.
+\tag{ii}
+\]
+
+\noindent\textit{Control of $\psi$.}
+Since $\psi = -v'$:
+\[
+\|\psi\|_{H^1}^2 = \|v'\|_{L^2}^2 + \|v''\|_{L^2}^2 \le C\,\|v''\|_{L^2}^2.
+\tag{iii}
+\]
+
+\noindent\textit{Conclusion.}
+Combining (i)--(iii):
+\[
+\|(v,\psi)\|_{H^1\times H^1}^2 \le C\,\|v''\|_{L^2}^2 = \frac{C}{EI}\,a\bigl((v,\psi),(v,\psi)\bigr).
+\]
+Hence $\alpha \ge EI/C > 0$. Since $EI$ does not depend on $\kappa = GAL^2/EI$ in a
+degenerate way — both $EI$ and $GA$ can be normalized so that $EI = O(1)$ and
+$GA = O(\kappa)$ — the constant $\alpha$ is \textbf{independent of $\kappa$}.
+\end{proof}
+
+\begin{remark}
+The proof uses $v(0)=v(L)=0$ to control $v'(0)$, which requires the simply supported
+boundary conditions. For the cantilever ($v(0)=\psi(0)=0$, i.e.\ $v(0)=v'(0)=0$),
+the control of $v'(0)$ is immediate and the argument is simpler.
+\end{remark}
+
+\begin{theorem}[Inf-sup condition]
+\label{thm:infsup}
+There exists $\beta > 0$ independent of $\kappa$ such that
+\[
+\inf_{\mu \in \Lambda\setminus\{0\}}\;
+\sup_{(v,\psi)\in W\times\Phi\setminus\{0\}}
+\frac{\int_0^L \mu\,(v'+\psi)\,dx}{\|\mu\|_{L^2}\,\|(v,\psi)\|_{H^1\times H^1}}
+\ge \beta > 0. \tag{12}
+\]
+\end{theorem}
+
+\begin{proof}
+Given $\mu \in L^2(0,L)$, we construct an explicit test function
+$(v,\psi) \in W \times \Phi$ such that $v' + \psi = \mu$ and
+$\|(v,\psi)\|_{H^1\times H^1} \le C\,\|\mu\|_{L^2}$,
+with $C$ independent of $\mu$ and $\kappa$.
+
+\medskip
+\noindent\textit{Splitting $\mu$ into mean and oscillation.}
+Write $\mu = \mu_0 + \bar\mu$ where $\bar\mu = \frac{1}{L}\int_0^L\mu\,dx$
+is the mean and $\mu_0 = \mu - \bar\mu$ has zero mean. Note that
+$\|\mu_0\|_{L^2} \le \|\mu\|_{L^2}$ and $|\bar\mu| \le L^{-1/2}\|\mu\|_{L^2}$.
+
+\medskip
+\noindent\textit{Test function for the oscillating part $\mu_0$.}
+Since $\int_0^L \mu_0\,dx = 0$, define:
+\[
+v_0(x) = \int_0^x \mu_0\,dt.
+\]
+Then $v_0(0) = 0$ and $v_0(L) = \int_0^L\mu_0\,dt = 0$, so $v_0 \in W$.
+Set $\psi_0 = 0$, so $v_0' + \psi_0 = \mu_0$.
+By Poincar\'e (since $v_0(0)=0$) and the definition of $v_0$:
+\[
+\|v_0\|_{H^1}^2 = \|v_0\|_{L^2}^2 + \|v_0'\|_{L^2}^2
+\le L^2\|\mu_0\|_{L^2}^2 + \|\mu_0\|_{L^2}^2
+= (1+L^2)\|\mu_0\|_{L^2}^2 \le C\|\mu\|_{L^2}^2.
+\tag{iv}
+\]
+
+\medskip
+\noindent\textit{Test function for the mean $\bar\mu$.}
+Set $v_1 = 0$ and $\psi_1 = \bar\mu$ (a constant function), so
+$v_1' + \psi_1 = \bar\mu$.
+Then:
+\[
+\|\psi_1\|_{H^1}^2 = \|\bar\mu\|_{L^2}^2 = L\,\bar\mu^2 \le \|\mu\|_{L^2}^2.
+\tag{v}
+\]
+
+\medskip
+\noindent\textit{Combined test function.}
+Set $(v,\psi) = (v_0, \psi_1)$. Then:
+\[
+v' + \psi = v_0' + \psi_1 = \mu_0 + \bar\mu = \mu,
+\]
+and from (iv)--(v):
+\[
+\|(v,\psi)\|_{H^1\times H^1}^2 = \|v_0\|_{H^1}^2 + \|\psi_1\|_{H^1}^2
+\le C\|\mu\|_{L^2}^2.
+\tag{vi}
+\]
+
+\medskip
+\noindent\textit{Inf-sup bound.}
+Evaluating the numerator:
+\[
+\int_0^L \mu\,(v'+\psi)\,dx = \int_0^L \mu\cdot\mu\,dx = \|\mu\|_{L^2}^2.
+\]
+Dividing by $\|\mu\|_{L^2}\cdot\|(v,\psi)\|_{H^1\times H^1}$ and using~(vi):
+\[
+\frac{\int_0^L \mu\,(v'+\psi)\,dx}{\|\mu\|_{L^2}\,\|(v,\psi)\|_{H^1\times H^1}}
+= \frac{\|\mu\|_{L^2}^2}{\|\mu\|_{L^2}\,\|(v,\psi)\|_{H^1\times H^1}}
+= \frac{\|\mu\|_{L^2}}{\|(v,\psi)\|_{H^1\times H^1}}
+\ge \frac{1}{\sqrt{C}} =: \beta > 0.
+\]
+Since $C$ depends only on $L$ and not on $\kappa$, $GA$, or $EI$, the constant
+$\beta = C^{-1/2}$ is \textbf{independent of $\kappa$}.
+\end{proof}
+
+\begin{remark}
+The construction in the inf-sup proof is explicit and entirely geometric: it uses
+only the surjectivity of the operator $B(v,\psi) = v'+\psi: W\times\Phi \to L^2$,
+which holds independently of $\kappa$. This is the key structural property that
+makes the mixed formulation locking-free: the operator $B$ is surjective onto
+$\Lambda = L^2(0,L)$ with a bounded right inverse, uniformly in $\kappa$.
+\end{remark}
+
+When~(12) holds uniformly in $\kappa$, the mixed formulation is locking-free: optimal
+convergence is recovered for any beam thickness without any problem-specific tuning.
+The price is that not every choice of $\Lambda_h$ satisfies the discrete analog
+of~(12) — the spaces must be chosen compatibly. In classical finite elements this
+compatibility requirement gave rise to the MITC and assumed natural strain
+elements \cite{BathedvorkinMITC}. In the neural network setting, the analogous
+requirement motivates the proposed formulation of Section~\ref{sec:proposed}.
+
+\begin{remark}
+Among the five strategies, Strategies~2--4 achieve locking-freedom but either change the
+model (Strategy~2), require $H^2$ regularity (Strategies~3--4), or couple boundary conditions
+across fields (Strategies~3--4). Only the mixed formulation (Strategy~5) is simultaneously
+robust in $\kappa$, stays in the natural $H^1$ setting, and keeps boundary conditions
+uncoupled.
+
+However, all strategies that retain the shear energy — Strategies~3, 4, and~5 — share a
+common \emph{optimization conditioning problem}: the shear term scales as $O(\kappa)$ while
+the bending term remains $O(1)$, so the gradient landscape becomes increasingly ill-conditioned
+as $\kappa \to \infty$. This is a training issue, not a variational one, and must be addressed
+independently of the choice of formulation, for instance through adaptive loss balancing or
+learned rescaling of the shear field. Table~\ref{tab:strategies} summarises the variational
+comparison; the conditioning issue affects Strategies~3--5 equally.
+\end{remark}
+
+\section{Proposed Formulation}
+\label{sec:proposed}
+
+\subsection{Three-Field Energy with Learned Penalization}
+
+The mixed formulation~(11) motivates the introduction of an independent network $\gamma_\theta$
+for the shear strain. Rather than enforcing compatibility $\gamma = w' + \varphi$ via a Lagrange
+multiplier — which would require a saddle-point minimization — we enforce it weakly through a
+\emph{learned penalty}. Inspired by the Hu--Washizu variational principle \cite{Washizu1982},
+the proposed energy functional is:
+\[
+\Pi(w_\theta,\varphi_\theta,\gamma_\theta,\mu) =
+  \frac{1}{2}\int_0^L EI\,(\varphi_\theta')^2\,dx
++ \frac{1}{2}\int_0^L GA\,\gamma_\theta^2\,dx
+- \int_0^L q\,w_\theta\,dx
++ \mu\int_0^L (w_\theta'+\varphi_\theta-\gamma_\theta)^2\,dx, \tag{13}
+\]
+with $\mu \ge 0$ a learnable scalar parameter, initialized to $\mu_0 = 1$ and updated jointly
+with the network weights during training.
+
+The key difference from~(11) is that $\gamma_\theta$ is a neural network, not a function space,
+and the compatibility constraint is penalized rather than enforced exactly. As $\mu \to \infty$,
+the penalty term enforces $w_\theta' - \varphi_\theta = \gamma_\theta$ exactly and the
+formulation recovers the Hu--Washizu principle. For finite $\mu$, the constraint is satisfied
+approximately, with the degree of enforcement determined automatically by the energy minimization.
+
+\subsection{Why This Formulation is Locking-Free}
+
+The mechanism by which~(13) avoids locking is transparent from the energy structure.
+As $\kappa \to \infty$:
+\begin{enumerate}
+  \item The shear term $\tfrac{1}{2}\int_0^L GA\,\gamma_\theta^2\,dx$ penalizes any nonzero
+    $\gamma_\theta$ with weight $GA \to \infty$, driving $\gamma_\theta \to 0$.
+  \item The compatibility term $\mu\int_0^L(w_\theta'+\varphi_\theta-\gamma_\theta)^2\,dx$
+    then forces $w_\theta' + \varphi_\theta \to \gamma_\theta \to 0$.
+  \item The Euler--Bernoulli constraint $w' + \varphi = 0$ is therefore recovered \emph{through}
+    $\gamma_\theta$, not imposed directly on the spaces $W_\theta$ and $\Phi_\theta$.
+  \item The networks $w_\theta$ and $\varphi_\theta$ remain free to approximate the correct
+    bending-dominated limit without any constraint on their function spaces.
+\end{enumerate}
+This is the neural network analog of the MITC strategy: the shear strain is represented by an
+independent approximation field ($\gamma_\theta$) that absorbs the locking constraint, leaving
+the displacement and rotation fields unconstrained.
+
+\begin{remark}
+The locking-free property is a \emph{variational} statement: the formulation~(13) is
+well-posed uniformly in $\kappa$ and its minimizer converges to the correct solution as the
+networks are refined, regardless of $\kappa$. It is distinct from an \emph{optimization}
+statement: the gradient landscape of~(13) is still ill-conditioned as $\kappa \to \infty$,
+because the shear term $\frac{1}{2}\int GA\,\gamma_\theta^2\,dx \sim O(\kappa)$ dominates the
+bending term $\frac{1}{2}\int EI\,(\varphi_\theta')^2\,dx \sim O(1)$. This conditioning
+problem is shared by all formulations that retain the shear energy — including
+Strategies~3 and~4 — and must be addressed at the training level independently of the
+choice of variational formulation, for instance through adaptive loss rescaling or a learned
+shear field normalization.
+\end{remark}
+
+\subsection{Comparison with the Three Strategies}
+
+Table~\ref{tab:strategies} summarizes the three remedies discussed in Section~8 and places
+the proposed formulation in context.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{llcccc}
+\toprule
+\# & Strategy & Fields & Robust in $\kappa$ & BC coupling & Regularity \\
+\midrule
+1 & Space enrichment           & $w_\theta, \varphi_\theta$                & No  & No  & $H^1$ \\
+2 & Direct reparametrization ($\varphi = -w'$) & $w_\theta$               & Only $\kappa\to\infty$ & Yes & $H^2$ \\
+3 & Hierarchic ($\varphi = -w'+\psi$)          & $w_\theta, \psi_\theta$  & Yes & Yes & $H^2$ \\
+4 & Displacement splitting ($w=w_b+w_s$)      & $w_\theta, w_{s,\theta}$ & Yes & Yes & $H^2$ \\
+5 & Proposed formulation~(13)  & $w_\theta, \varphi_\theta, \gamma_\theta$ + $\mu$ & Yes & No & $H^1$ \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of locking remedies for neural network approximations.}
+\label{tab:strategies}
+\end{table}
+
+\subsection{Connection to Classical Variational Principles}
+
+The proposed formulation~(13) is the Deep Ritz analog of the classical three-field variational
+principles of structural mechanics:
+\begin{itemize}
+  \item \textbf{Hellinger--Reissner} \cite{Reissner1950}: independent fields for displacements
+    and stresses; compatibility enforced via a Lagrange multiplier.
+  \item \textbf{Hu--Washizu} \cite{Washizu1982}: independent fields for displacements, strains,
+    and stresses; the most general three-field principle, of which~(13) is a specialization.
+  \item \textbf{MITC / Assumed Natural Strain elements} \cite{BathedvorkinMITC}: shear strain
+    interpolated independently from displacements and rotations to satisfy the inf-sup condition.
+\end{itemize}
+The novelty here is that both the shear strain field ($\gamma_\theta$) and the penalty parameter
+($\mu$) are \emph{learned} from the energy, rather than prescribed by the analyst.
+
+\section{Complete Formulation}
+
+The full minimization problem reads:
+\[
+\min_{w_\theta,\,\varphi_\theta,\,\gamma_\theta,\,\mu \ge 0}
+\left\{
+\frac{1}{2}\int_0^L EI\,(\varphi')^2\,dx
++ \frac{1}{2}\int_0^L GA\,\gamma^2\,dx
+- \int_0^L q\,w\,dx
++ \mu\int_0^L (w'+\varphi-\gamma)^2\,dx
+\right\} \tag{14}
+\]
+subject to boundary conditions on $w_\theta$ and $\varphi_\theta$. Key properties:
+\begin{itemize}
+  \item \textbf{Locking-free}: the locking constraint is absorbed variationally by $\gamma_\theta$,
+    and the formulation is well-posed uniformly in $\kappa$.
+  \item \textbf{No reparametrization}: boundary conditions applied directly and independently
+    to $w_\theta$ and $\varphi_\theta$, with no coupling between fields.
+  \item \textbf{Natural regularity}: all fields live in $H^1$; no second derivatives required.
+  \item \textbf{Variationally consistent}: recovers the Hu--Washizu principle as $\mu \to \infty$.
+  \item \textbf{Generic}: extends to any locking problem driven by a stiffness ratio.
+  \item \textbf{Optimization conditioning}: the shear term $\frac{1}{2}\int GA\,\gamma^2\,dx$
+    scales as $O(\kappa)$, so the gradient landscape remains ill-conditioned as $\kappa \to \infty$.
+    This is a training issue shared by all formulations retaining the shear energy, and must be
+    addressed separately through adaptive loss rescaling or learned field normalization.
+\end{itemize}
+
+\section{Extensions}
+
+\subsection{Reissner--Mindlin Plates}
+Independent networks for deflection $w$, rotations $\varphi_x, \varphi_y$, and shear strains
+$\gamma_{xz} = w_{,x} - \varphi_x$, $\gamma_{yz} = w_{,y} - \varphi_y$, with learned compatibility
+penalties.
+
+\subsection{Nearly Incompressible Elasticity}
+Volumetric locking is governed by $\lambda/\mu \to \infty$. An independent pressure network
+with a learned compatibility penalty on $\nabla \cdot u - p/\lambda$ follows the same philosophy.
+
+\subsection{Augmented Lagrangian Extension}
+Introducing a Lagrange multiplier network $\lambda_\theta$:
+\[
+\Pi_{AL}(w,\varphi,\gamma,\lambda) = \Pi(w,\varphi,\gamma)
++ \int_0^L \lambda\,(w'+\varphi-\gamma)\,dx. \tag{15}
+\]
+This recovers exact compatibility in the limit, at the cost of a saddle-point minimization
+over $(w_\theta, \varphi_\theta, \gamma_\theta, \lambda_\theta)$.
+
+\begin{thebibliography}{9}
+
+\bibitem{Arnold1981}
+D.~N. Arnold,
+\textit{Discretization by finite elements of a model parameter dependent problem},
+Numerische Mathematik, 37(3):405--421, 1981.
+
+\bibitem{BrezziFortin1991}
+F.~Brezzi and M.~Fortin,
+\textit{Mixed and Hybrid Finite Element Methods},
+Springer-Verlag, New York, 1991.
+
+\bibitem{BathedvorkinMITC}
+K.~J. Bathe and E.~N. Dvorkin,
+\textit{A four-node plate bending element based on Mindlin/Reissner plate theory and a mixed interpolation},
+International Journal for Numerical Methods in Engineering, 21(2):367--383, 1985.
+
+\bibitem{Reissner1950}
+E.~Reissner,
+\textit{On a variational theorem in elasticity},
+Journal of Mathematics and Physics, 29(1--4):90--95, 1950.
+
+\bibitem{Washizu1982}
+K.~Washizu,
+\textit{Variational Methods in Elasticity and Plasticity},
+3rd ed., Pergamon Press, Oxford, 1982.
+
+\bibitem{Fricker1997}
+A.~J. Fricker,
+\textit{An improved three-noded Timoshenko beam element},
+International Journal for Numerical Methods in Engineering, 20(10):1775--1789, 1984.
+
+\end{thebibliography}
+
+\end{document}
